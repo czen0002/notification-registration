@@ -12,6 +12,7 @@ import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
@@ -45,9 +46,20 @@ class DeviceRegistrationWebConfiguration implements WebMvcConfigurer {
                     return super.read(type, message, hints);
                 } catch (HttpMessageNotReadableException exception) {
                     // Spring MVC can log parse failures before invoking controller advice.
+                    if (exception.getCause() instanceof MismatchedInputException mismatch
+                            && mismatch.getTargetType() == Platform.class) {
+                        throw new InvalidPlatformException(message);
+                    }
                     throw new HttpMessageNotReadableException("Invalid Device Registration JSON", message);
                 }
             }
         });
+    }
+
+    static final class InvalidPlatformException extends HttpMessageNotReadableException {
+
+        InvalidPlatformException(HttpInputMessage message) {
+            super("Invalid Device Registration platform", message);
+        }
     }
 }

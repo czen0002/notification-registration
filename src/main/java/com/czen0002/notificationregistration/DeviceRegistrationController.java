@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,9 +34,16 @@ class DeviceRegistrationController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     DeviceRegistrationService.RegistrationMetadata register(
             @RequestHeader(USER_ID_HEADER) @NotBlank @Size(max = 128) String userId,
+            @RequestHeader HttpHeaders headers,
             @Valid @RequestBody RegistrationRequest request) {
+        if (headers.getOrEmpty(USER_ID_HEADER).size() != 1) {
+            throw new RepeatedUserIdHeaderException();
+        }
         return service.register(new DeviceRegistration(
                 userId, request.deviceId(), request.pushToken(), request.platform()));
+    }
+
+    static final class RepeatedUserIdHeaderException extends RuntimeException {
     }
 
     record RegistrationRequest(

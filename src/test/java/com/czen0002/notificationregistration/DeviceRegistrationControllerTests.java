@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -56,7 +57,7 @@ class DeviceRegistrationControllerTests {
     @ParameterizedTest
     @EnumSource(Platform.class)
     void acceptsBothPlatformsAndPreservesOpaqueStringsAtTheirLengthLimits(Platform platform) throws Exception {
-        String userId = " " + "u".repeat(126) + " ";
+        String userId = " ," + "u".repeat(125) + " ";
         String deviceId = " " + "d".repeat(126) + " ";
         String pushToken = " " + "p".repeat(510) + " ";
         var metadata = new DeviceRegistrationService.RegistrationMetadata(
@@ -94,6 +95,19 @@ class DeviceRegistrationControllerTests {
                 Arguments.of("oversized header", "u".repeat(129)));
     }
 
+    @ParameterizedTest
+    @MethodSource("repeatedUserHeaders")
+    void rejectsRepeatedUserHeaders(String first, String second) throws Exception {
+        expectProblem(mvc.perform(registrationRequest(VALID_BODY).header(USER_HEADER, first, second)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.detail", containsString(USER_HEADER)));
+        verifyNoInteractions(service);
+    }
+
+    static Stream<Arguments> repeatedUserHeaders() {
+        return Stream.of(Arguments.of("", ""), Arguments.of("user-123", "user-456"));
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidFields")
     void rejectsInvalidBodyField(String scenario, String field, String replacementJson) throws Exception {
@@ -125,11 +139,17 @@ class DeviceRegistrationControllerTests {
                 Arguments.of("oversized pushToken", "pushToken", "\"" + "p".repeat(513) + "\""),
                 Arguments.of("boolean pushToken", "pushToken", "true"),
                 Arguments.of("missing platform", "platform", null),
-                Arguments.of("null platform", "platform", "null"),
-                Arguments.of("unknown platform", "platform", "\"WEB\""),
-                Arguments.of("lowercase platform", "platform", "\"ios\""),
-                Arguments.of("whitespace-padded platform", "platform", "\" IOS \""),
-                Arguments.of("numeric platform", "platform", "0"));
+                Arguments.of("null platform", "platform", "null"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"private-platform\"", "\"ios\"", "\" IOS \"", "0"})
+    void rejectsInvalidPlatformWithSafeAllowedValues(String platformJson, CapturedOutput output) throws Exception {
+        String body = VALID_BODY.replace("\"IOS\"", platformJson);
+        expectProblem(mvc.perform(registrationRequest(body).header(USER_HEADER, "user-123")), HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.detail").value("platform must be IOS or ANDROID."));
+        verifyNoInteractions(service);
+        assertThat(output.getAll()).doesNotContain("private-platform", "sensitive-push-token");
     }
 
     @Test

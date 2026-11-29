@@ -23,6 +23,12 @@ class DeviceRegistrationExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, exception.getHeaderName() + " header is required.");
     }
 
+    @ExceptionHandler(DeviceRegistrationController.RepeatedUserIdHeaderException.class)
+    ResponseEntity<ProblemDetail> repeatedUserIdHeader() {
+        return problem(HttpStatus.BAD_REQUEST,
+                DeviceRegistrationController.USER_ID_HEADER + " header must appear exactly once.");
+    }
+
     @ExceptionHandler(HandlerMethodValidationException.class)
     ResponseEntity<ProblemDetail> invalidInput(HandlerMethodValidationException exception) {
         String detail = exception.getAllErrors().stream()
@@ -39,6 +45,11 @@ class DeviceRegistrationExceptionHandler {
     ResponseEntity<ProblemDetail> unreadableBody() {
         return problem(HttpStatus.BAD_REQUEST,
                 "Request body must be valid JSON with string deviceId, pushToken, and platform fields.");
+    }
+
+    @ExceptionHandler(DeviceRegistrationWebConfiguration.InvalidPlatformException.class)
+    ResponseEntity<ProblemDetail> invalidPlatform() {
+        return problem(HttpStatus.BAD_REQUEST, "platform must be IOS or ANDROID.");
     }
 
     @ExceptionHandler(DeviceRegistrationPublishingUnavailableException.class)
