@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
         "KAFKA_PRODUCER_MAX_BLOCK_MS=250",
         "KAFKA_PRODUCER_DELIVERY_TIMEOUT_MS=500",
         "KAFKA_PRODUCER_REQUEST_TIMEOUT_MS=200",
-        "notification.registration.publish-timeout-ms=700",
+        "notification.registration.topic-lookup-timeout-ms=700",
         "logging.level.root=WARN",
         "logging.level.org.springframework.kafka.core.KafkaTemplate=TRACE",
         "logging.level.org.apache.kafka.clients.producer.KafkaProducer=TRACE"

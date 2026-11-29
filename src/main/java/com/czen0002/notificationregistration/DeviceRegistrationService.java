@@ -13,7 +13,9 @@ import org.apache.kafka.common.KafkaException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.spi.LoggingEventBuilder;
+import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -26,18 +28,21 @@ public class DeviceRegistrationService {
     private final Admin registrationTopicAdmin;
     private final String topic;
     private final boolean autoCreateTopic;
+    private final int topicLookupTimeoutMs;
     private final long publishTimeoutMs;
 
     public DeviceRegistrationService(
             KafkaTemplate<String, DeviceRegistered> kafkaTemplate,
-            Admin registrationTopicAdmin,
+            @Lazy Admin registrationTopicAdmin,
             @Value("${notification.registration.topic}") String topic,
             @Value("${notification.registration.auto-create-topic}") boolean autoCreateTopic,
+            @Value("${notification.registration.topic-lookup-timeout-ms}") int topicLookupTimeoutMs,
             @Value("${notification.registration.publish-timeout-ms}") long publishTimeoutMs) {
         this.kafkaTemplate = kafkaTemplate;
         this.registrationTopicAdmin = registrationTopicAdmin;
         this.topic = topic;
         this.autoCreateTopic = autoCreateTopic;
+        this.topicLookupTimeoutMs = topicLookupTimeoutMs;
         this.publishTimeoutMs = publishTimeoutMs;
     }
 
@@ -46,22 +51,17 @@ public class DeviceRegistrationService {
                 registration.deviceId(), registration.pushToken(), registration.platform());
 
         try {
-            long publishTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(publishTimeoutMs);
             if (!autoCreateTopic) {
-                long lookupStartedAt = System.nanoTime();
-                var options = new DescribeTopicsOptions().timeoutMs((int) Math.min(publishTimeoutMs, Integer.MAX_VALUE));
+                var options = new DescribeTopicsOptions().timeoutMs(topicLookupTimeoutMs);
                 registrationTopicAdmin.describeTopics(List.of(topic), options).allTopicNames()
-                        .get(publishTimeoutNanos, TimeUnit.NANOSECONDS);
-                publishTimeoutNanos -= System.nanoTime() - lookupStartedAt;
-                if (publishTimeoutNanos <= 0) {
-                    throw new TimeoutException("Publish time budget exhausted while checking the registration topic");
-                }
+                        .get(topicLookupTimeoutMs, TimeUnit.MILLISECONDS);
             }
-            kafkaTemplate.send(topic, event.deviceId(), event).get(publishTimeoutNanos, TimeUnit.NANOSECONDS);
+            kafkaTemplate.send(topic, event.deviceId(), event).get(publishTimeoutMs, TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw unavailable(event, exception);
-        } catch (ExecutionException | TimeoutException | KafkaException | org.springframework.kafka.KafkaException exception) {
+        } catch (ExecutionException | TimeoutException | KafkaException
+                | org.springframework.kafka.KafkaException | BeanCreationException exception) {
             throw unavailable(event, exception);
         }
 

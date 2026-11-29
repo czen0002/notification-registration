@@ -14,8 +14,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.ssl.SslBundle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.ProducerFactory;
@@ -26,13 +28,34 @@ class DeviceRegistrationTopicConfiguration {
     private static final Logger LOGGER = LoggerFactory.getLogger(DeviceRegistrationTopicConfiguration.class);
 
     @Bean
-    Admin registrationTopicAdmin(KafkaAdmin kafkaAdmin, ProducerFactory<?, ?> producerFactory) {
+    @Lazy
+    Admin registrationTopicAdmin(
+            KafkaAdmin kafkaAdmin,
+            ProducerFactory<?, ?> producerFactory,
+            @Value("${notification.registration.auto-create-topic}") boolean autoCreateTopic) {
         var properties = new HashMap<>(kafkaAdmin.getConfigurationProperties());
-        var producerBootstrap = producerFactory.getConfigurationProperties().get(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG);
+        var producerProperties = producerFactory.getConfigurationProperties();
+        var producerBootstrap = producerProperties.get(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG);
         if (producerBootstrap != null) {
             properties.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, producerBootstrap);
         }
+
+        // The managed-topic check uses the producer's security profile as a unit.
+        if (!autoCreateTopic) {
+            properties.keySet().removeIf(DeviceRegistrationTopicConfiguration::isSecurityProperty);
+            producerProperties.forEach((name, value) -> {
+                if (isSecurityProperty(name)) {
+                    properties.put(name, value);
+                }
+            });
+        }
         return Admin.create(properties);
+    }
+
+    private static boolean isSecurityProperty(String name) {
+        return SslBundle.class.getName().equals(name)
+                || (AdminClientConfig.configNames().contains(name)
+                && (name.startsWith("security.") || name.startsWith("ssl.") || name.startsWith("sasl.")));
     }
 
     @Bean

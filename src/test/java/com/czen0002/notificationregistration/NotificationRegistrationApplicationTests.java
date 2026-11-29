@@ -7,8 +7,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "notification.registration.auto-create-topic=false")
+        properties = {
+                "notification.registration.auto-create-topic=false",
+                "spring.kafka.bootstrap-servers=registration-broker.invalid:9092"
+        })
 @AutoConfigureRestTestClient
 class NotificationRegistrationApplicationTests {
 
@@ -22,5 +27,13 @@ class NotificationRegistrationApplicationTests {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody().jsonPath("$.status").isEqualTo("UP");
+    }
+
+    @Test
+    void firstTopicCheckReportsUnavailabilityWhenKafkaDnsFails(@Autowired DeviceRegistrationService service) {
+        var registration = new DeviceRegistration("user-123", "device-123", "sensitive-push-token", Platform.IOS);
+
+        assertThatThrownBy(() -> service.register(registration))
+                .isInstanceOf(DeviceRegistrationPublishingUnavailableException.class);
     }
 }
