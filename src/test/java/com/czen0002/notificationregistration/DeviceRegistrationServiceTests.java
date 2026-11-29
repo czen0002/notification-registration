@@ -41,7 +41,7 @@ class DeviceRegistrationServiceTests {
 
     @Test
     void publishesFlatDeviceRegisteredEventAndLogsOnlyCorrelationFields(CapturedOutput output) {
-        var registration = new DeviceRegistration("user-élise", "device-123", "sensitive-push-token", Platform.IOS);
+        var registration = new DeviceRegistration("user élise", "device\t123\r\nrev 2", "sensitive-push-token", Platform.IOS);
         var consumerProperties = KafkaTestUtils.consumerProps(broker, "registration-tests", false);
         consumerProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
 
@@ -53,26 +53,33 @@ class DeviceRegistrationServiceTests {
             assertThat(metadata.occurredAt()).isBetween(before, Instant.now());
 
             ConsumerRecord<String, String> record = KafkaTestUtils.getSingleRecord(consumer, TOPIC, Duration.ofSeconds(5));
-            assertThat(record.key()).isEqualTo("device-123");
+            assertThat(record.key()).isEqualTo(registration.deviceId());
             assertThat(record.headers().lastHeader("__TypeId__")).isNull();
             assertThat(consumer.partitionsFor(TOPIC)).hasSize(3);
 
-            var event = JsonMapper.builder().build().readTree(record.value());
+            var json = JsonMapper.builder().build();
+            var event = json.readTree(record.value());
             assertThat(event.size()).isEqualTo(8);
             assertThat(event.path("eventId").asString()).isEqualTo(metadata.eventId().toString());
             assertThat(event.path("eventType").asString()).isEqualTo("DeviceRegistered");
             assertThat(event.path("schemaVersion").isIntegralNumber()).isTrue();
             assertThat(event.path("schemaVersion").asInt()).isEqualTo(1);
             assertThat(event.path("occurredAt").asString()).isEqualTo(metadata.occurredAt().toString());
-            assertThat(event.path("userId").asString()).isEqualTo("user-élise");
-            assertThat(event.path("deviceId").asString()).isEqualTo("device-123");
+            assertThat(event.path("userId").asString()).isEqualTo(registration.userId());
+            assertThat(event.path("deviceId").asString()).isEqualTo(registration.deviceId());
             assertThat(event.path("pushToken").asString()).isEqualTo("sensitive-push-token");
             assertThat(event.path("platform").asString()).isEqualTo("IOS");
 
             assertThat(output.getAll()).doesNotContain("sensitive-push-token");
             assertThat(output.getAll().lines().filter(line -> line.contains("Published DeviceRegistered event")))
-                    .singleElement().asString()
-                    .contains("eventId=" + metadata.eventId(), "userId=user-élise", "deviceId=device-123", "platform=IOS");
+                    .singleElement().satisfies(line -> {
+                        var log = json.readTree(line);
+                        assertThat(log.path("eventId").asString()).isEqualTo(metadata.eventId().toString());
+                        assertThat(log.path("userId").asString()).isEqualTo(registration.userId());
+                        assertThat(log.path("deviceId").asString()).isEqualTo(registration.deviceId());
+                        assertThat(log.path("platform").asString()).isEqualTo("IOS");
+                        assertThat(log.has("pushToken")).isFalse();
+                    });
         }
     }
 }

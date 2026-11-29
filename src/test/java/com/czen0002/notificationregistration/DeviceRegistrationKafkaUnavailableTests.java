@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,14 +33,20 @@ class DeviceRegistrationKafkaUnavailableTests {
 
     @Test
     void failsWithinTheTimeBudgetWhenKafkaIsUnreachable(CapturedOutput output) {
-        var registration = new DeviceRegistration("user-123", "device-123", "sensitive-push-token", Platform.ANDROID);
+        var registration = new DeviceRegistration("user 123\nrev 2", "device\t123", "sensitive-push-token", Platform.ANDROID);
 
         assertTimeout(Duration.ofSeconds(2), () -> assertThatThrownBy(() -> service.register(registration))
                 .isInstanceOf(DeviceRegistrationPublishingUnavailableException.class));
 
         assertThat(output.getAll()).doesNotContain("sensitive-push-token");
         assertThat(output.getAll().lines().filter(line -> line.contains("Failed to publish DeviceRegistered event")))
-                .singleElement().asString()
-                .contains("eventId=", "userId=user-123", "deviceId=device-123", "platform=ANDROID");
+                .singleElement().satisfies(line -> {
+                    var log = JsonMapper.builder().build().readTree(line);
+                    assertThat(log.path("eventId").asString()).isNotBlank();
+                    assertThat(log.path("userId").asString()).isEqualTo(registration.userId());
+                    assertThat(log.path("deviceId").asString()).isEqualTo(registration.deviceId());
+                    assertThat(log.path("platform").asString()).isEqualTo("ANDROID");
+                    assertThat(log.has("pushToken")).isFalse();
+                });
     }
 }

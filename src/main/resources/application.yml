@@ -26,5 +26,7 @@ notification:
     publish-timeout-ms: ${NOTIFICATION_REGISTRATION_PUBLISH_TIMEOUT_MS:3500}
 
 logging:
-  pattern:
-    level: "%5p %kvp{NONE}"
+  structured:
+    format:
+      console: logstash
+      file: logstash

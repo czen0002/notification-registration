@@ -3,6 +3,7 @@ package com.czen0002.notificationregistration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
 
+import org.apache.kafka.clients.admin.Admin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -25,11 +26,14 @@ class DeviceRegistrationAcknowledgementTests {
     @Mock
     private KafkaTemplate<String, DeviceRegistered> kafkaTemplate;
 
+    @Mock
+    private Admin registrationTopicAdmin;
+
     @Test
     void failsWhenKafkaDoesNotAcknowledgeBeforeTheGuardTimeout() {
         when(kafkaTemplate.send(eq(TOPIC), eq(REGISTRATION.deviceId()), any(DeviceRegistered.class)))
                 .thenReturn(new CompletableFuture<>());
-        var service = new DeviceRegistrationService(kafkaTemplate, TOPIC, 25);
+        var service = new DeviceRegistrationService(kafkaTemplate, registrationTopicAdmin, TOPIC, true, 25);
 
         assertThatThrownBy(() -> service.register(REGISTRATION))
                 .isInstanceOf(DeviceRegistrationPublishingUnavailableException.class)
@@ -40,7 +44,7 @@ class DeviceRegistrationAcknowledgementTests {
     void preservesInterruptStatusWhenTheAcknowledgementWaitIsInterrupted() {
         when(kafkaTemplate.send(eq(TOPIC), eq(REGISTRATION.deviceId()), any(DeviceRegistered.class)))
                 .thenReturn(new CompletableFuture<>());
-        var service = new DeviceRegistrationService(kafkaTemplate, TOPIC, 25);
+        var service = new DeviceRegistrationService(kafkaTemplate, registrationTopicAdmin, TOPIC, true, 25);
 
         Thread.currentThread().interrupt();
         try {
