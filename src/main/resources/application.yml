@@ -1,3 +1,30 @@
 spring:
   application:
     name: notification-registration
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        "[spring.json.add.type.headers]": false
+        "[acks]": ${KAFKA_PRODUCER_ACKS:all}
+        "[enable.idempotence]": ${KAFKA_PRODUCER_ENABLE_IDEMPOTENCE:true}
+        "[max.in.flight.requests.per.connection]": ${KAFKA_PRODUCER_MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION:5}
+        "[max.block.ms]": ${KAFKA_PRODUCER_MAX_BLOCK_MS:2000}
+        "[delivery.timeout.ms]": ${KAFKA_PRODUCER_DELIVERY_TIMEOUT_MS:3000}
+        "[request.timeout.ms]": ${KAFKA_PRODUCER_REQUEST_TIMEOUT_MS:1500}
+        "[linger.ms]": ${KAFKA_PRODUCER_LINGER_MS:0}
+        "[retry.backoff.ms]": ${KAFKA_PRODUCER_RETRY_BACKOFF_MS:100}
+        "[retry.backoff.max.ms]": ${KAFKA_PRODUCER_RETRY_BACKOFF_MAX_MS:500}
+
+notification:
+  registration:
+    topic: ${NOTIFICATION_REGISTRATION_TOPIC:notification.device.registered}
+    auto-create-topic: ${NOTIFICATION_REGISTRATION_AUTO_CREATE_TOPIC:true}
+    topic-partitions: ${NOTIFICATION_REGISTRATION_TOPIC_PARTITIONS:3}
+    topic-replication-factor: ${NOTIFICATION_REGISTRATION_TOPIC_REPLICATION_FACTOR:1}
+    publish-timeout-ms: ${NOTIFICATION_REGISTRATION_PUBLISH_TIMEOUT_MS:3500}
+
+logging:
+  pattern:
+    level: "%5p %kvp{NONE}"
