@@ -69,7 +69,7 @@ Set these environment variables in the shell that starts the application.
 | `SPRING_KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka bootstrap addresses |
 | `NOTIFICATION_REGISTRATION_TOPIC` | `notification.device.registered` | Topic for `DeviceRegistered` events |
 | `NOTIFICATION_REGISTRATION_AUTO_CREATE_TOPIC` | `true` | Let the application create the topic on startup |
-| `NOTIFICATION_REGISTRATION_TOPIC_PARTITIONS` | `3` | Partition count to choose only when creating a new topic |
+| `NOTIFICATION_REGISTRATION_TOPIC_PARTITIONS` | `3` | Keep the chosen partition count on every launch while `NOTIFICATION_REGISTRATION_AUTO_CREATE_TOPIC=true` |
 | `NOTIFICATION_REGISTRATION_TOPIC_REPLICATION_FACTOR` | `1` | Replication factor for the topic. Use `1` with the local broker. |
 | `KAFKA_PRODUCER_MAX_BLOCK_MS` | `2000` | Maximum time for the producer to obtain metadata or buffer space |
 | `KAFKA_PRODUCER_DELIVERY_TIMEOUT_MS` | `3000` | Total producer delivery budget, including retries |
@@ -79,7 +79,7 @@ Set these environment variables in the shell that starts the application.
 | `KAFKA_PRODUCER_RETRY_BACKOFF_MAX_MS` | `500` | Maximum retry backoff |
 | `NOTIFICATION_REGISTRATION_PUBLISH_TIMEOUT_MS` | `3500` | Time the application waits for the result after the producer send returns |
 
-Do not increase the partition count on an existing topic. This can send later `DeviceRegistered` events for the same **Device** to a different partition and break the ordering guaranteed by [ADR 0002](docs/adr/0002-partition-by-device-id.md).
+With automatic topic creation enabled, omitting `NOTIFICATION_REGISTRATION_TOPIC_PARTITIONS` on restart can expand an existing topic with fewer than 3 partitions to the default of 3. Increasing the partition count can send later `DeviceRegistered` events for the same **Device** to a different partition and break the ordering guaranteed by [ADR 0002](docs/adr/0002-partition-by-device-id.md).
 
 Use integer milliseconds. Keep the delivery timeout at least as large as the request timeout plus linger, and set the publish timeout slightly above the delivery timeout. The delivery budget bounds retries.
 
