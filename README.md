@@ -5,7 +5,7 @@ The service accepts a **Device Registration** that binds a **User**, a **Device*
 ## Prerequisites
 
 - JDK 21 or later and Maven 3.6.3 or later
-- A running Docker Engine with Docker Compose v2.20 or later
+- A running Docker Engine 28.0.0 or later with Docker Compose v2.20 or later
 - `curl` and free local ports `8080` (application) and `9092` (Kafka)
 
 ## Run locally
@@ -16,10 +16,10 @@ From the repository root, start the single-node Apache Kafka broker and wait unt
 docker compose up -d --wait
 ```
 
-Run the application on your host. It connects to `localhost:9092` by default and creates the `notification.device.registered` topic on startup.
+Run the application on your host with HTTP port `8080` bound to the IPv4 loopback address. It connects to `localhost:9092` by default and creates the `notification.device.registered` topic on startup.
 
 ```sh
-mvn spring-boot:run
+SERVER_ADDRESS=127.0.0.1 mvn spring-boot:run
 ```
 
 ## Submit a Device Registration
@@ -27,7 +27,7 @@ mvn spring-boot:run
 In another terminal, send a request with a sample **User** identifier in `X-User-Id`. The API Gateway supplies this trusted header outside local development. Use a sample **Push Token** when inspecting events locally.
 
 ```sh
-curl -i http://localhost:8080/api/v1/registrations \
+curl -i http://127.0.0.1:8080/api/v1/registrations \
   -X POST \
   -H 'Content-Type: application/json' \
   -H 'X-User-Id: demo-user' \
@@ -69,7 +69,7 @@ Set these environment variables in the shell that starts the application.
 | `SPRING_KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka bootstrap addresses |
 | `NOTIFICATION_REGISTRATION_TOPIC` | `notification.device.registered` | Topic for `DeviceRegistered` events |
 | `NOTIFICATION_REGISTRATION_AUTO_CREATE_TOPIC` | `true` | Let the application create the topic on startup |
-| `NOTIFICATION_REGISTRATION_TOPIC_PARTITIONS` | `3` | Partition count for the topic |
+| `NOTIFICATION_REGISTRATION_TOPIC_PARTITIONS` | `3` | Partition count to choose only when creating a new topic |
 | `NOTIFICATION_REGISTRATION_TOPIC_REPLICATION_FACTOR` | `1` | Replication factor for the topic. Use `1` with the local broker. |
 | `KAFKA_PRODUCER_MAX_BLOCK_MS` | `2000` | Maximum time for the producer to obtain metadata or buffer space |
 | `KAFKA_PRODUCER_DELIVERY_TIMEOUT_MS` | `3000` | Total producer delivery budget, including retries |
@@ -79,12 +79,15 @@ Set these environment variables in the shell that starts the application.
 | `KAFKA_PRODUCER_RETRY_BACKOFF_MAX_MS` | `500` | Maximum retry backoff |
 | `NOTIFICATION_REGISTRATION_PUBLISH_TIMEOUT_MS` | `3500` | Time the application waits for the result after the producer send returns |
 
+Do not increase the partition count on an existing topic. This can send later `DeviceRegistered` events for the same **Device** to a different partition and break the ordering guaranteed by [ADR 0002](docs/adr/0002-partition-by-device-id.md).
+
 Use integer milliseconds. Keep the delivery timeout at least as large as the request timeout plus linger, and set the publish timeout slightly above the delivery timeout. The delivery budget bounds retries.
 
 For example, start the application with a separate topic and longer delivery budget.
 
 ```sh
-NOTIFICATION_REGISTRATION_TOPIC=notification.device.registered.local \
+SERVER_ADDRESS=127.0.0.1 \
+  NOTIFICATION_REGISTRATION_TOPIC=notification.device.registered.local \
   KAFKA_PRODUCER_DELIVERY_TIMEOUT_MS=5000 \
   KAFKA_PRODUCER_RETRY_BACKOFF_MAX_MS=1000 \
   NOTIFICATION_REGISTRATION_PUBLISH_TIMEOUT_MS=5500 \
