@@ -50,7 +50,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 The consumer prints the Kafka key (`deviceId`) followed by the JSON event. Match its `eventId` to the HTTP response and check that `eventType` is `DeviceRegistered`. If you override the topic, pass the same name to `--topic`. Press **Ctrl+C** to stop the consumer.
 
-When finished, stop the application and run `docker compose down` to remove the local broker container.
+When finished, stop the application and run `docker compose down --volumes`. This removes the local broker container and discards local Kafka data. It also removes the anonymous volumes created by `apache/kafka:4.2.2` so they do not accumulate across runs.
 
 ## Run the tests
 
